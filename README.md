@@ -1,80 +1,47 @@
-# 🌱 SproutDesk
+# SproutDesk
 
-> **A cozy, offline-first, non-punishing botanical focus workspace for desktop & mobile browsers.**  
-> Zero forced logins. Zero subscriptions. Zero cloud tracking. One honest lifetime price for Pro extras.
-
----
-
-## ✨ Why SproutDesk Exists
-
-Most focus timers punish you for being human—killing your plant if you pause—or lock basic tools like 24-hour clocks and unlimited tasks behind monthly subscriptions. **SproutDesk** is built like a sunlit paper notebook on your desk:
-
-- **Non-Punishing Growth:** Pausing a focus block puts your sprout safely under a glass cloche—it *never* withers or dies.
-- **100% Browser-Local & Offline-First:** Tasks, sessions, and settings live in your browser's `IndexedDB`. Works offline as a fast PWA with 1-click JSON backup/restore.
-- **Zero Login Wall:** Open the tab and start focusing in under 2 seconds.
-- **Honest One-Time Pricing:** Core focus studio is free forever. Optional Lifetime Pro ($15–$19 global / ₹299–₹499 India) unlocks extra handcrafted biomes, rare collectible flowers, full multi-month analytics, and custom soundscapes.
+A cozy, offline-first, non-punishing 16-bit botanical focus workspace for desktop and mobile browsers. Zero forced logins. Zero subscriptions. Zero cloud tracking. One honest lifetime price for Pro extras.
 
 ---
 
-## 🎨 Aesthetic: "Sunlit Paper Greenhouse"
+## Craft Direction: Sketchbook Warmth + 16-Bit Handheld Discipline
 
-| Token | Hex | Role |
-| :--- | :--- | :--- |
-| Paper Cream | `#FAF6EE` | Main canvas background |
-| Linen Card | `#F2EAD8` | Elevated notebook cards |
-| Greenhouse Ink | `#243428` | Primary typography & crisp SVG linework |
-| Moss Slate | `#5A6E5E` | Secondary labels & timestamps |
-| Basil Leaf | `#4F9D69` | Primary buttons & active foliage |
-| Sprout Mint | `#A3D9A5` | Soft highlights & progress fills |
-| Sunflower Beam | `#F2C94C` | Focus glow & bloom sparkles |
-| Terracotta Pot | `#D97D54` | Gently paused cloche state & warm planters |
+SproutDesk blends two deliberate constraints rather than relying on generic web templates:
+
+1. **Pixel Greenhouse Diorama (`256x160` logical canvas, `16x16` tile grid):** Locked 28-color hue-shifted master palette (*Greenhouse Almanac 28*), physical-pixel integer scaling (zero mixels at 125%/150% OS zoom), `16x24` five-stage botanical growth with visible moist/dry soil states, real-time clock lighting (Day / Golden Dusk / Twilight), and selectable 9-slice RPG dialogue frames.
+2. **Warm Paper Almanac Layer:** Quiet sunlit cream paper (`#FBF5E6`) paired with deep cool slate-indigo ink (`#232634`), handwritten SIL OFL notes (`Gaegu` / `Patrick Hand`), and Polaroid-framed focus memory cards that celebrate completed blocks without punishing interruptions.
 
 ---
 
-## 📁 Repository Structure
+## Non-Negotiable Vows
+
+- **Non-Punishing Pause:** Pausing or ending early never kills your plant. Your sprout rests quietly until you return.
+- **100% Browser-Local & Offline-First:** Tasks, focus sessions, and settings stay in `IndexedDB` / `localStorage` on your device with 1-click JSON export/import.
+- **Zero Login Wall:** Open the tab and plant a focus block in under 2 seconds.
+- **$0-Upfront Architecture:** Zero runtime backend, zero LLM API burn, commercial production on Cloudflare Pages ($0 free tier).
+
+---
+
+## Repository Map
 
 ```text
 sproutdesk/
-├── AGENTS.md                        # Master rulebook for AI coding agents ("Greenhouse Crew")
+├── AGENTS.md                        # Shared studio constitution (Gemini + Claude)
+├── CLAUDE.md                        # Builder startup protocol for Claude Code / Claude
+├── THIRD-PARTY-NOTICES.md           # Per-file CC0 / SIL OFL / MIT license ledger
 ├── docs/
-│   ├── PRODUCT_SPEC.md              # v1.0 PRD, data models, Free vs. Pro matrix
-│   ├── DESIGN_SYSTEM.md             # Cozy botanical palette, typography, SVG & motion specs
-│   ├── ROADMAP_14_DAYS.md           # Day 1–14 execution sprint (Dec 25, 2026 – Jan 7, 2027)
-│   └── MONETIZATION_AND_LAUNCH.md   # $0 Cloudflare Pages deploy, MoR payments & organic launch
+│   ├── AGENT_WORKFLOW.md            # $0 Gemini (Architect/QA) + Claude (Builder) handoff guide
+│   ├── DESIGN_SYSTEM.md             # Greenhouse Almanac 28 tokens, integer scaling & 12-point QA
+│   ├── PRODUCT_SPEC.md              # v1.0 PRD, data schemas, Free vs. Lifetime Pro matrix
+│   ├── USER_PAIN_POINTS.md          # Incumbent pain-mining research & honest SEO hooks
+│   ├── ROADMAP_14_DAYS.md           # Day 1-14 build & launch sprint (Dec 25, 2026 - Jan 7, 2027)
+│   └── MONETIZATION_AND_LAUNCH.md   # Cloudflare Pages, Dodo/Creem MoR & zero-ad distribution
 └── .github/
+    ├── PULL_REQUEST_TEMPLATE.md     # Mandatory 12-point Anti-Slop & Craft QA gate
     └── ISSUE_TEMPLATE/
-        └── feature_seed.md          # Structured issue template for planting new feature seeds
+        └── feature_seed.md          # Feature proposal template
 ```
 
-*(Next step: Day 3 scaffolds the `Vite + React + TypeScript + Tailwind` PWA inside `src/`.)*
+## License
 
----
-
-## 🧭 Core Features (v1.0 Scope)
-
-| Feature | Free Forever | Lifetime Pro (One-Time) |
-| :--- | :---: | :---: |
-| Pomodoro (25/5), Deep Block (50/10), 52/17, Custom & Stopwatch | ✅ | ✅ |
-| Non-punishing Pause Mode (glass cloche) | ✅ | ✅ |
-| Unlimited local tasks & subject tags | ✅ | ✅ |
-| 12h / 24h clock + Picture-in-Picture floating timer | ✅ | ✅ |
-| Base local Web Audio ambient mixer (rain, breeze, chime) | ✅ | ✅ |
-| Sunlit Greenhouse biome (4-stage SVG sprout) | ✅ | ✅ |
-| 7-day history + basic JSON export | ✅ | ✅ |
-| 5+ handcrafted botanical biomes + rare flower album | — | ✅ |
-| Multi-month heatmaps & subject/tag analytics | — | ✅ |
-| Custom soundscape presets + YouTube/lofi embed slot | — | ✅ |
-| Full backup/restore snapshots & companion sync | — | ✅ |
-
----
-
-## 🛡️ Architecture & Hosting Rules
-
-- **Client-side only:** No paid backend, no LLM API token burn, no user database.
-- **Dev previews:** Vercel Hobby (non-commercial preview builds only).
-- **Commercial production:** Cloudflare Pages ($0 free tier with commercial use allowed & unlimited bandwidth).
-- **License verification:** Merchant of Record license keys (Dodo Payments / Creem) validated client-side and cached locally.
-
-## 📄 License
-
-MIT License — see `LICENSE` for details.
+Code is licensed under the MIT License (`LICENSE`). Third-party fonts, CC0 sprites, and audio stems are tracked individually in `THIRD-PARTY-NOTICES.md`.
