@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { SproutAudioEngine, type AmbientSoundKind } from './audio/sproutAudio.ts';
 import { WindowsillCanvas } from './components/WindowsillCanvas.tsx';
 import {
   buildSnapshot,
@@ -44,6 +45,7 @@ function formatClock(ms: number): string {
 export function App() {
   const initialPrefs = useMemo(() => loadPreferences(), []);
   const workerRef = useRef<Worker | null>(null);
+  const audioRef = useRef<SproutAudioEngine | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const recordedCompletionRef = useRef<boolean>(false);
 
@@ -57,12 +59,23 @@ export function App() {
   const [nowLabel, setNowLabel] = useState<string>('');
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [snapshotStatus, setSnapshotStatus] = useState<string>('');
+  const [ambient, setAmbient] = useState<AmbientSoundKind>('off');
+  const [volume, setVolume] = useState<number>(0.35);
 
   const durationMs = useMemo(() => {
     if (!useCustom) return selectedMinutes * 60 * 1000;
     const parsed = Number.parseInt(customMinutes, 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed * 60 * 1000 : 25 * 60 * 1000;
   }, [useCustom, selectedMinutes, customMinutes]);
+
+  useEffect(() => {
+    const engine = new SproutAudioEngine();
+    audioRef.current = engine;
+    return () => {
+      engine.dispose();
+      audioRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     savePreferences({
@@ -120,6 +133,7 @@ export function App() {
     }
     if (timer.status !== 'completed' || recordedCompletionRef.current) return;
     recordedCompletionRef.current = true;
+    audioRef.current?.playBellChime();
 
     const record: SessionRecord = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -161,6 +175,16 @@ export function App() {
 
   const switchMode = (mode: TimerMode) => {
     send({ type: 'reset', mode });
+  };
+
+  const selectAmbient = (next: AmbientSoundKind) => {
+    setAmbient(next);
+    audioRef.current?.setAmbient(next);
+  };
+
+  const updateVolume = (nextVolume: number) => {
+    setVolume(nextVolume);
+    audioRef.current?.setVolume(nextVolume);
   };
 
   const handleExportSnapshot = async () => {
@@ -299,6 +323,42 @@ export function App() {
             </label>
           </div>
         )}
+
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {(['off', 'rain', 'brown'] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              onClick={() => selectAmbient(kind)}
+              className={`px-2.5 py-1 border border-[var(--color-sprout-soil)] ${
+                ambient === kind
+                  ? 'bg-[var(--color-sprout-sun)]'
+                  : 'bg-[var(--color-sprout-cream)]'
+              }`}
+            >
+              {kind}
+            </button>
+          ))}
+          <label className="flex items-center gap-1.5">
+            <span>vol</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={volume}
+              onChange={(e) => updateVolume(Number.parseFloat(e.target.value))}
+              className="w-20"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => audioRef.current?.playBellChime()}
+            className="px-2 py-1 border border-[var(--color-sprout-soil)] bg-[var(--color-sprout-cream)]"
+          >
+            chime
+          </button>
+        </div>
 
         <div className="space-y-2">
           <div className="flex flex-wrap gap-1.5 text-xs">
