@@ -16,7 +16,7 @@ export type WorkerCommand =
   | { type: 'pause'; nowMs?: number; pauseNote?: string }
   | { type: 'resume'; nowMs?: number }
   | { type: 'add_grace'; minutes?: number; nowMs?: number }
-  | { type: 'reset'; mode?: TimerMode }
+  | { type: 'reset'; mode?: TimerMode; nowMs?: number }
   | { type: 'tick'; nowMs?: number };
 
 export const GRACE_STEP_MS = 5 * 60 * 1000;
@@ -182,10 +182,12 @@ function ensureLoop(): void {
   }, 500);
 }
 
-self.addEventListener('message', (event: MessageEvent<WorkerCommand>) => {
-  timerState = stepTimerState(timerState, event.data);
-  broadcast();
-  if (timerState.status === 'running') {
-    ensureLoop();
-  }
-});
+if (typeof window === 'undefined' && typeof self !== 'undefined') {
+  self.addEventListener('message', (event: MessageEvent<WorkerCommand>) => {
+    timerState = stepTimerState(timerState, event.data);
+    broadcast();
+    if (timerState.status === 'running') {
+      ensureLoop();
+    }
+  });
+}
