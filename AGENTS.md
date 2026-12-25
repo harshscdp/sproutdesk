@@ -1,55 +1,48 @@
-# AGENTS.md — SproutDesk Two-Agent Studio Constitution
+# AGENTS.md
 
-Every AI coding agent working on `harshscdp/sproutdesk`—whether **Claude** (Builder) or **Gemini** (Architect, Researcher, QA Reviewer, Studio Ops)—must follow this rulebook before touching code, art, copy, or deployment config.
+Operational guardrails for coding agents working in `harshscdp/sproutdesk`. Keep this file short; when adding a rule, include a brief reason in parentheses so future maintainers know when it is safe to prune.
 
----
+## Stack and Commands
 
-## 1. Non-Negotiable Product Vows
+* Stack: Vite, React 18+, TypeScript (strict), Tailwind CSS, IndexedDB (`idb`), Web Audio API, HTML5 Canvas (`320x180` virtual grid), Cloudflare Pages + Worker + R2.
+* Verify before every commit once `src/` is scaffolded:
+  * `npm run typecheck`
+  * `npm run lint`
+  * `npm run test`
+  * `npm run build`
 
-1. **Zero Forced Login:** Every Free Forever feature works immediately on load with zero signup, zero email gate, and zero modal nags.
-2. **Non-Punishing Emotional Design:** Pausing, switching tabs, or stopping early NEVER kills, wilts, or shames the user's plant. Pausing lowers a soft glass cloche ("Resting safely"); unfinished plots wait quietly in dry loam.
-3. **100% Browser-Local Privacy:** Persist tasks, sessions, Polaroids, and settings locally in `IndexedDB` + `localStorage` with 1-click JSON export/import. Never add trackers or remote user databases.
-4. **$0-Upfront Architecture:** Zero paid runtime APIs, zero LLM calls in the app, zero backend servers.
-5. **Commercial Hosting Separation:** Vercel Hobby is strictly for private non-commercial dev previews. All commercial production deploys run on **Cloudflare Pages** ($0 commercial tier).
+## Read Before Editing
 
----
+* Visual palette, pixel grid, OKLab LUT, and fonts: `docs/DESIGN_SYSTEM.md`
+* Timer modes, Dewdrop loop, Safari/PiP resilience, and data schema: `docs/PRODUCT_SPEC.md`
+* Cloudflare Worker/R2 Pro delivery, Dodo Payments, legal routes: `docs/MONETIZATION_AND_LAUNCH.md`
 
-## 2. Hard Anti-AI-Slop Rules ("Avoid X -> Instead Use Y")
+## Core Engineering Invariants
 
-| Strictly Forbidden (AI Slop) | Required Replacement (SproutDesk Craft) |
-| :--- | :--- |
-| Purple/indigo Tailwind gradients (`indigo-500`, `#8b5cf6`, `#a855f7`), glowing blobs | Flat sunlit cream paper (`#FBF5E6`), linen (`#E9E0CC`), and clock-synced Dusk/Twilight tokens from `tokens.css` |
-| Inter / Roboto / system-sans-only UI or eyebrow pill badges | `Monogram` (CC0) + `Silkscreen` (OFL) at crisp integer pixel sizes for HUD/timer; `Gaegu` + `Patrick Hand` (OFL) for journal notes |
-| Uniform 3-column rounded SaaS cards or 3-4px colored left card stripes | Asymmetric desk workspace: hero `256x160` integer-scaled canvas + 9-slice RPG dialogue bar + tucked Almanac drawer |
-| Emoji navigation icons or raw hex values hardcoded in components | Custom `16x16` pixel icons drawn in Greenhouse Almanac 28; CSS variables only (`tokens.css`) |
-| Mixels, pillow shading, mixed sprite resolutions, raw `#000000` ink | Strict `16x16` tiles + `16x24` plants, top-left lighting, hue-shifted ramps, `#232634` deep slate-indigo ink |
-| Continuous SVG `<feTurbulence>` boiling filters | 3-frame hand-drawn sprite strip stepped at 5-6 FPS (`steps(3, end)`) strictly on small Almanac stamps |
-| MP3 loops for ambient soundscapes | Gapless WAV/OGG buffers or pre-baked 4s stereo pink-noise `AudioBuffer` + equal-power `setValueCurveAtTime` crossfades |
+1. **Zero forced login and zero PII telemetry** (India's DPDP Rules 2025 prohibit tracking under-18 students; the free app collects zero personal data and works offline on first load).
+2. **Non-punishing state machine** (preventing streak-break abandonment is our core differentiator; pausing or closing a tab puts sweet basil under a glass cloche and never kills or shames the user).
+3. **Trademark hygiene** (Francesco Cirillo enforces "Pomodoro" trademarks commercially; always write "Focus Sprint" and "Gentle Flow" in UI, docs, slugs, and metadata; never reference OMORI or Nintendo/Pokemon names).
+4. **Crisp integer pixel rendering** (sub-pixel scaling causes blurry mixels; render at `320x180`, size backing canvas via `ResizeObserver` `devicePixelContentBoxSize`, lock `ctx.imageSmoothingEnabled = false`, and throttle idle loops to 8 FPS with Page Visibility suspension).
+5. **Wall-clock timer accuracy** (browsers throttle background `setInterval`; run timer heartbeats in a Web Worker and compute remaining time strictly from `Date.now()` deltas).
+6. **Three-tier PiP fallback** (Safari through v27 does not support Document PiP; cascade Document PiP -> Web Worker-driven canvas `captureStream()` on a `16x9px opacity:0.01` `<video>` -> `document.title` countdown).
+7. **Safari 7-day ITP defense** (Safari deletes `IndexedDB`, `localStorage`, and caches together after 7 inactive days even with `storage.persist()`; keep 1-click JSON export/import and Home Screen install guidance prominent on Safari).
+8. **Zero-emoji public surface** (emojis in README headings, UI buttons, and docs read as AI template slop; use original 16-bit pixel sprites and plain text instead).
 
----
+## Boundaries
 
-## 3. Core Technical Invariants
+### Always do
+* Run `npm run typecheck && npm run lint && npm run test` after code changes.
+* Use CSS custom properties from `docs/DESIGN_SYSTEM.md` (reset Tailwind default palette classes via `--color-*: initial;` so indigo/purple defaults cannot compile).
+* Respect `prefers-reduced-motion` and keep interactive text pairings at WCAG 2.1 AA (`>= 4.5:1`) or AAA (`>= 7:1`).
 
-- **Canvas & Scaling:** Logical `256x160` (`16x10` tiles @ `16px`). Measure physical pixels via `ResizeObserver` (`device-pixel-content-box`) with `Math.floor(rect * devicePixelRatio)` Safari fallback. Solve integer `K = max(1, min(floor(W_phys / 256), floor(H_phys / 160)))`, set `canvas.width = 256 * K`, `canvas.style.width = (256 * K / dpr) + 'px'`, and `ctx.imageSmoothingEnabled = false`.
-- **Browser Pixel Bug Workarounds:**
-  - *WebKit Bug #289023:* Never declare CSS `border` on the same element as a pixelated CSS `background-image`.
-  - *Chromium Bug #40669825:* Never animate scaled pixelated DOM sprites via CSS `transform: translate(...)`; animate sprites inside `<canvas>`.
-- **Timer Precision:** Compute remaining/elapsed time strictly from `Date.now()` deltas (`startedAt` / `accumulatedMs`), never by counting `setInterval` ticks.
-- **Battery & Accessibility:** Throttle idle canvas loops to <=10 FPS; drop to 0 FPS when `document.hidden === true`; honor `prefers-reduced-motion: reduce` + an in-app "Still Sketchbook" toggle (`transition-duration: 0.01ms` so `transitionend` hooks never stall).
-- **IP & Licensing Hygiene:** Never bundle `OMORI-GAME*.ttf`, franchise characters/cursors/SFX, `Sprout Lands` Basic (non-commercial), or LPC (GPLv3/CC BY-SA). Log every third-party CC0/OFL/MIT asset in `THIRD-PARTY-NOTICES.md`.
+### Ask first
+* Adding any new runtime npm dependency.
+* Changing `IndexedDB` schema versions or JSON export formats (must stay backward-compatible).
+* Modifying Cloudflare Worker routes, R2 bindings, or Dodo Payments license verification logic.
 
----
-
-## 4. Two-Agent Division of Labor
-
-- **Gemini (Architect, Researcher, Weed Checker QA & Studio Ops):** Writes specs, opens `agent:claude` GitHub issues, audits PRs against the 12-point Anti-Slop QA Checklist, updates Notion Roadmap, manages Calendar/Gmail, and triggers private Vercel previews.
-- **Claude (Sprout Builder & Local Runner):** Picks up `agent:claude` issues on `feat/<issue-slug>` branches, implements clean TypeScript/React/Canvas code, verifies `npm run build` and responsive/pixel checks locally, fills out `.github/PULL_REQUEST_TEMPLATE.md`, and hands off PRs labeled `review:gemini`.
-- **Harsh (Creative Director):** Approves aesthetics, merges reviewed PRs, and directs the next milestone.
-
----
-
-## 5. Git Conventions
-
-- Branch naming: `feat/issue-<num>-<slug>` or `fix/<slug>`
-- Conventional Commits: `feat:`, `fix:`, `style:`, `docs:`, `chore:`
-- Never push broken TypeScript builds to `main`.
+### Never do
+* Commit API keys, Dodo webhook secrets, R2 credentials, or `.env` files.
+* Delete or weaken failing tests to force a green build.
+* Commit paid Pro biome assets into this public repository (Pro assets live only in private Cloudflare R2).
+* Bundle non-commercial third-party itch.io asset packs (such as Sprout Lands free tier or Modern Interiors free tier).
+* Deploy commercial production builds to Vercel Hobby (use Cloudflare Pages for production).

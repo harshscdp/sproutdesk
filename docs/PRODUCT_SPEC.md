@@ -1,71 +1,70 @@
-# 📋 SproutDesk — Product Requirements Document (v1.0)
+# SproutDesk Product Specification (v1.0)
 
-**Status:** Day 1 Locked Spec (Dec 25, 2026)  
-**Target Launch:** Jan 7, 2027 (14-Day Sprint)  
-**Target Users:** Students (global + Indian college/UPSC/JEE/NEET), ADHD/neurodivergent focusers, and cozy desktop workers escaping subscription timers.
+Status: Step 1 Synced Spec (Dec 25, 2026)
+Target Launch: Jan 7, 2027 (14-Day Sprint)
+Target Audience: Desktop students (global and Indian JEE/NEET/UPSC/college learners), neurodivergent and ADHD focusers escaping streak-shame apps, and cozy desk workers tired of subscription timers.
 
----
+Note: SproutDesk is a productivity and focus companion, not a medical or clinical ADHD treatment.
 
-## 1. Core Value Proposition
+## 1. Core Product Vows
 
-Displaced users from Forest (subscription shift), Focus Friend (mobile-only), LifeAt (laggy streaming backgrounds), and Flocus (3-task free cap & paywalls) want a **fast, calm, browser-native focus companion** that feels handcrafted, respects privacy, never kills their plants for taking a break, and charges **once** for extra biomes and analytics.
+1. **Zero forced login, zero tracking:** Every Free Forever feature works immediately on first visit with zero account creation and zero personal data collection.
+2. **No dying plants, no punitive streaks:** Pausing, switching tabs, or ending early lowers a warm glass cloche over the sweet basil ("Resting safely") and records partial minutes honestly. Consistency is tracked via a forgiving **Weekly Rhythm Ring** (e.g., 4 active days per week) rather than a zero-out streak counter.
+3. **Trademark hygiene:** Never use "Pomodoro" in product names, presets, routes, or metadata. Core modes are **Focus Sprint** and **Gentle Flow**.
+4. **Offline-first local ownership:** All tasks, sessions, and herb journal entries live in browser `IndexedDB` with permanently free 1-click `.sproutdesk.json` backup and restore.
 
----
+## 2. Functional Requirements
 
-## 2. Functional Requirements (v1.0 MVP)
+### A. Dual Focus Engine (Web Worker Wall-Clock Precision)
 
-### A. Precision Focus Timer Engine
-- **Presets:**
-  - `Pomodoro` — 25 min focus / 5 min break
-  - `Deep Block` — 50 min focus / 10 min break *(signature preset for university study blocks)*
-  - `52 / 17` — 52 min focus / 17 min break
-  - `Custom` — user-defined 5–180 min focus & 1–60 min break
-  - `Stopwatch (Count-Up)` — open-ended flow sessions that grow a sprout every 25 min milestone
-- **Tab-Sleep Proofing:** Store `startedAt` and `elapsedMs` timestamps; compute remaining time from `Date.now()` so backgrounded browser tabs never drift.
-- **Non-Punishing Pause:** Clicking **Pause** lowers a translucent SVG glass cloche over the sprout with gentle copy (*"Tucked under the glass — pick back up whenever you're ready"*). Ending early saves partial minutes honestly without a withered/dead plant graphic.
-- **Clock & Floating Mode:**
-  - Instant `12h / 24h` desktop clock toggle (Free Forever — never gated).
-  - **Document Picture-in-Picture** mini-timer button (graceful fallback: live countdown in `document.title` tab label).
+* **Focus Sprint (Fixed Countdown):** Presets for `15/5` (low-friction micro-start), `25/5` (classic sprint), `45/10`, `50/10` (deep study block), `52/17`, and Custom (`5-180m`). Includes a one-tap **`+5 min` Landing Pad** at timer completion so users mid-sentence can finish cleanly without losing their log. Never auto-start breaks without user consent.
+* **Gentle Flow (Open-Ended Flowtime):** Count-up stopwatch for coding, math, writing, and hyperfocus. When stopped, suggests a proportional break (`<25m -> 5m`, `25-50m -> 8m`, `50-90m -> 10m`, `90m+ -> 15m`), offers an optional gentle hyperfocus nudge (e.g., at 90 min), and accepts an optional one-line pause note ("Why I stopped + next tiny step").
+* **Zero Background Drift:** A dedicated Web Worker (`timer.worker.js`, 500 ms tick) drives heartbeats while remaining time is always derived from `targetEndTimestamp - Date.now()`.
 
-### B. Botanical Growth & Garden Shelf
-- **4 Growth Stages per Session:**
-  1. `0%–24%`: **Seed** (tucked in warm terracotta soil)
-  2. `25%–59%`: **Sprout** (two tiny fresh basil leaves)
-  3. `60%–99%`: **Bud** (tall stem with a cozy bud swaying gently)
-  4. `100%`: **Full Bloom** (radiant flower + soft sparkle + saved to your Desk Shelf)
-- **Starter Free Biome (`Sunlit Greenhouse`):** 3 cozy starter plants (Sweet Basil, Little Sunflower, Soft Clover).
-- **Pro Biomes (Lifetime Unlock):** Rainy Conservatory, Midnight Firefly, Paper Sketchbook, Pixel Meadow, Autumn Terrarium + Rare Collectible Flower Album.
+### B. Sweet Basil Growth and Dewdrop Break Loop
 
-### C. Unlimited Local Tasks & Subject Tags
-- Add, check off, reorder, and delete unlimited tasks stored in `IndexedDB`.
-- Pin **1 Active Task** directly beneath the timer so focus sessions auto-tag to that task/subject.
-- Color-coded subject/project tags (e.g., `CS`, `Math`, `Deep Work`, `Music`, `Reading`).
+* **Four Botanical Growth Stages:** `Planted` (0-24%, moist terracotta soil) -> `Sprouted` (25-59%, twin cotyledons) -> `Bushy Basil` (60-99%, layered sweet basil leaves) -> `Flowering` (100%, full sunlit bloom saved to the Desk Shelf).
+* **Glass Cloche Pause:** Pausing lowers a translucent pixel glass dome over the pot and pauses leaf sway.
+* **Dewdrop Break Loop:** Completing a block condenses **Dewdrops** spendable during the rest break to mist the pot (wet vs. dry soil visual cue), press a specimen into the local Field Sketchbook, or arrange windowsill trinkets—giving users a calm break ritual instead of opening social feeds.
+* **Starter Free Biome:** Sunlit Windowsill (sweet basil + 5-row OKLab Day/Dusk/Blue Hour/Night/Dawn cycle).
+* **Lifetime Pro Biomes (Private R2):** 5+ extra handcrafted pixel biomes (Rainy Tea Room, Night Terrace, Autumn Conservatory, etc.), rare weather/time-of-day heirloom herb discoveries, multi-month consistency heatmaps, subject/tag charts, and custom ambient presets.
 
-### D. Local Ambient Soundscape Mixer (Web Audio API)
-- **Free Base Layers:** Soft Rain, Greenhouse Breeze, Gentle Wooden Chime (end-of-session bell).
-- **Pro Extras:** Crackling Hearth, Night Crickets, Lo-Fi Vinyl Dust, custom mix presets, and optional YouTube/lofi link embed drawer.
-- Audio only initializes after explicit user interaction (respecting browser autoplay policies) with smooth fade-in/fade-out gains.
+### C. Unlimited Desk Notes and Starter Intentions
 
-### E. Focus Log, Analytics & Backups
-- **Free Forever:** 7-day daily summary + basic JSON export.
-- **Lifetime Pro:** Full calendar heatmap, multi-month trends, subject/tag breakdown pie/bar charts, total Deep Blocks completed, and full JSON snapshot import/restore.
+* Unlimited browser-local tasks and color-coded subject tags (e.g., `CS`, `Math`, `PYQs`, `Writing`, `Music`) stored in `IndexedDB`.
+* Pre-populated 1-tap starter intentions on first load ("Read 1 chapter", "Solve 10 PYQs", "Clear 5 emails") to eliminate blank-canvas executive friction; clicking starts a block immediately.
+* Free 12-hour / 24-hour clock toggle.
 
----
+### D. Three-Tier Progressive Picture-in-Picture Cascade
 
-## 3. Client-Side Data Model (`IndexedDB`)
+1. **Tier 1 (Chrome 116+, Edge 116+, Opera 115+, Firefox Desktop 151+):** `window.documentPictureInPicture.requestWindow()` rendering an interactive floating mini-sill with Play/Pause and Cloche controls.
+2. **Tier 2 (Safari macOS 13.1+ / iOS 13.4+, Chrome Android 105+):** Offscreen `canvas.captureStream()` piped into a minimally mounted `<video>` (`16x9px`, `opacity: 0.01`, `pointer-events: none`, `muted`, `playsInline`) driven by the Web Worker heartbeat so tab switching never freezes the floating timer. Feature-detect cleanly because standalone Safari Home Screen web apps may report PiP unavailable.
+3. **Tier 3 (Universal Floor):** Live `document.title` countdown (`[24:15] SproutDesk`) + dynamic `16x16` pixel favicon.
+
+### E. Safari 7-Day ITP Storage Defense
+
+Safari deletes all script-writable storage (`IndexedDB`, `localStorage`, Cache API, OPFS) after 7 days of browser use without site interaction, even when `navigator.storage.persist()` is requested. SproutDesk defends user gardens with three layers:
+
+1. Request `navigator.storage.persist()` after the first bloomed plant (guards Chromium/Firefox quota eviction).
+2. Keep 1-click `.sproutdesk.json` export/import permanently free with a calm monthly backup reminder.
+3. Ship a complete PWA Manifest + opaque `180x180` `apple-touch-icon` and show a Safari-only prompt after 3 completed sessions advising users to export a snapshot first and then Add to Home Screen / Dock (the only Safari storage mode exempt from the 7-day wipe).
+
+## 3. Client-Side Data Schema (`IndexedDB`)
 
 ```ts
 export interface FocusSession {
   id: string;
-  startedAt: number;       // Unix ms
-  endedAt: number;         // Unix ms
+  startedAt: number;
+  endedAt: number;
   durationSec: number;
-  mode: 'pomodoro' | 'deep50' | '52_17' | 'custom' | 'stopwatch';
+  mode: 'focus_sprint' | 'gentle_flow';
+  presetLabel: string;
   status: 'bloomed' | 'rested_early';
-  plantType: string;
+  dewdropsEarned: number;
   biomeId: string;
   taskId?: string;
   tag?: string;
+  pauseNote?: string;
 }
 
 export interface DeskTask {
@@ -81,17 +80,25 @@ export interface DeskTask {
 export interface UserSettings {
   clockFormat: '12h' | '24h';
   activeBiomeId: string;
+  weeklyGoalDays: number;
   soundVolumes: Record<string, number>;
   reducedMotion: boolean;
   proLicenseKey?: string;
+  proInstanceId?: string;
   proVerifiedAt?: number;
 }
 ```
 
----
+## 4. Required Static Legal and Trust Routes
 
-## 4. Required Static Legal & Trust Routes (Pre-KYC)
-- `/privacy` — Plain-English guarantee: 100% client-side storage, zero file uploads, zero ad trackers.
-- `/terms` — Clear lifetime license terms & acceptable use.
-- `/refunds` — Transparent 14-day no-questions-asked refund promise.
-- `/contact` — Direct founder support email & response window.
+* `/privacy` (plain-language DPDP-ready notice: zero accounts, zero tracking, 100% browser-local storage)
+* `/terms` (Lifetime Pro license scope and acceptable use)
+* `/refunds` (14-day no-questions-asked refund policy)
+* `/contact` (direct founder support email and response window)
+* Visible public Pricing modal/section matching Dodo Payments dashboard before checkout review.
+
+## 5. Planned v1.1 Cozy Social Layer (Zero Moderation)
+
+* Link a free **SproutDesk Greenhouse Discord** inside the app so community discussions and moderation live off-stack at zero cost.
+* Add **16-bit Garden Postcard PNG** exports for organic sharing.
+* Post-v1.0: explore silent pixel body-doubling windowsills (shared live growth with zero text DMs) and preset "Water a Friend's Basil" links.
