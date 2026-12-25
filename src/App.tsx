@@ -1,5 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { WindowsillCanvas } from './components/WindowsillCanvas.tsx';
+import {
+  buildSnapshot,
+  importSnapshot,
+  listSessions,
+  loadPreferences,
+  parseSnapshot,
+  recordSession,
+  savePreferences,
+  type SessionRecord
+} from './storage/sproutDb.ts';
 import {
   createInitialTimerState,
   GENTLE_FLOW_NUDGE_MS,
@@ -32,21 +42,41 @@ function formatClock(ms: number): string {
 }
 
 export function App() {
+  const initialPrefs = useMemo(() => loadPreferences(), []);
   const workerRef = useRef<Worker | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const recordedCompletionRef = useRef<boolean>(false);
+
   const [timer, setTimer] = useState<TimerState>(() => createInitialTimerState('focus_sprint'));
-  const [selectedMinutes, setSelectedMinutes] = useState<number>(25);
-  const [customMinutes, setCustomMinutes] = useState<string>('35');
-  const [useCustom, setUseCustom] = useState<boolean>(false);
-  const [intention, setIntention] = useState<string>(STARTER_INTENTIONS[0]);
+  const [selectedMinutes, setSelectedMinutes] = useState<number>(initialPrefs.selectedMinutes);
+  const [customMinutes, setCustomMinutes] = useState<string>(initialPrefs.customMinutes);
+  const [useCustom, setUseCustom] = useState<boolean>(initialPrefs.useCustom);
+  const [intention, setIntention] = useState<string>(initialPrefs.intention);
   const [pauseNoteInput, setPauseNoteInput] = useState<string>('');
-  const [use24Hour, setUse24Hour] = useState<boolean>(false);
+  const [use24Hour, setUse24Hour] = useState<boolean>(initialPrefs.use24Hour);
   const [nowLabel, setNowLabel] = useState<string>('');
+  const [sessions, setSessions] = useState<SessionRecord[]>([]);
+  const [snapshotStatus, setSnapshotStatus] = useState<string>('');
 
   const durationMs = useMemo(() => {
     if (!useCustom) return selectedMinutes * 60 * 1000;
     const parsed = Number.parseInt(customMinutes, 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed * 60 * 1000 : 25 * 60 * 1000;
   }, [useCustom, selectedMinutes, customMinutes]);
+
+  useEffect(() => {
+    savePreferences({
+      use24Hour,
+      selectedMinutes,
+      useCustom,
+      customMinutes,
+      intention
+    });
+  }, [use24Hour, selectedMinutes, useCustom, customMinutes, intention]);
+
+  useEffect(() => {
+    void listSessions(12).then((rows) => setSessions(rows));
+  }, []);
 
   useEffect(() => {
     const worker = new Worker(new URL('./workers/timer.worker.ts', import.meta.url), {
@@ -83,6 +113,36 @@ export function App() {
     return () => window.clearInterval(id);
   }, [use24Hour]);
 
+  useEffect(() => {
+    if (timer.status === 'running') {
+      recordedCompletionRef.current = false;
+      return;
+    }
+    if (timer.status !== 'completed' || recordedCompletionRef.current) return;
+    recordedCompletionRef.current = true;
+
+    const record: SessionRecord = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      mode: timer.mode,
+      intention: intention.trim(),
+      pauseNote: timer.pauseNote || pauseNoteInput.trim(),
+      durationMs: timer.mode === 'gentle_flow' ? timer.elapsedFlowMs : durationMs,
+      graceUsedCount: timer.graceUsedCount,
+      completedAt: Date.now()
+    };
+
+    void recordSession(record).then(() => listSessions(12).then((rows) => setSessions(rows)));
+  }, [
+    timer.status,
+    timer.mode,
+    timer.pauseNote,
+    timer.elapsedFlowMs,
+    timer.graceUsedCount,
+    intention,
+    pauseNoteInput,
+    durationMs
+  ]);
+
   const send = (cmd: WorkerCommand) => {
     if (workerRef.current) {
       workerRef.current.postMessage(cmd);
@@ -101,6 +161,46 @@ export function App() {
 
   const switchMode = (mode: TimerMode) => {
     send({ type: 'reset', mode });
+  };
+
+  const handleExportSnapshot = async () => {
+    const allSessions = await listSessions(500);
+    const snapshot = buildSnapshot(
+      { use24Hour, selectedMinutes, useCustom, customMinutes, intention },
+      allSessions
+    );
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
+      type: 'application/json'
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `sproutdesk-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setSnapshotStatus(`exported ${allSessions.length} sessions`);
+  };
+
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const snapshot = parseSnapshot(text);
+      const count = await importSnapshot(snapshot);
+      setUse24Hour(snapshot.preferences.use24Hour);
+      setSelectedMinutes(snapshot.preferences.selectedMinutes);
+      setUseCustom(snapshot.preferences.useCustom);
+      setCustomMinutes(snapshot.preferences.customMinutes);
+      setIntention(snapshot.preferences.intention);
+      const rows = await listSessions(12);
+      setSessions(rows);
+      setSnapshotStatus(`imported ${count} sessions`);
+    } catch {
+      setSnapshotStatus('invalid snapshot file');
+    } finally {
+      event.target.value = '';
+    }
   };
 
   return (
@@ -288,6 +388,52 @@ export function App() {
             rest fits this block.
           </p>
         )}
+
+        <footer className="border-t border-[var(--color-sprout-cream)] pt-3 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleExportSnapshot()}
+                className="px-2.5 py-1 border border-[var(--color-sprout-soil)] bg-[var(--color-sprout-cream)]"
+              >
+                export json
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="px-2.5 py-1 border border-[var(--color-sprout-soil)] bg-[var(--color-sprout-cream)]"
+              >
+                import json
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json"
+                onChange={(e) => void handleImportFile(e)}
+                className="hidden"
+              />
+            </div>
+            <span className="text-[var(--color-sprout-moss)]">
+              {snapshotStatus || `${sessions.length} logged locally`}
+            </span>
+          </div>
+
+          {sessions.length > 0 && (
+            <ul className="space-y-1 text-[var(--color-sprout-moss)]">
+              {sessions.slice(0, 4).map((row) => (
+                <li key={row.id} className="flex items-center justify-between gap-2 truncate">
+                  <span className="truncate">
+                    {row.intention || (row.mode === 'gentle_flow' ? 'gentle flow' : 'focus sprint')}
+                  </span>
+                  <span className="tabular-nums shrink-0">
+                    {Math.max(1, Math.round(row.durationMs / 60000))}m
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </footer>
       </section>
     </main>
   );
