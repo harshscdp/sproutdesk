@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { SproutAudioEngine, type AmbientSoundKind } from './audio/sproutAudio.ts';
 import { WindowsillCanvas } from './components/WindowsillCanvas.tsx';
+import { useFloatingPip } from './hooks/useFloatingPip.ts';
 import {
   buildSnapshot,
   importSnapshot,
@@ -46,6 +47,7 @@ export function App() {
   const initialPrefs = useMemo(() => loadPreferences(), []);
   const workerRef = useRef<Worker | null>(null);
   const audioRef = useRef<SproutAudioEngine | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const recordedCompletionRef = useRef<boolean>(false);
 
@@ -61,6 +63,7 @@ export function App() {
   const [snapshotStatus, setSnapshotStatus] = useState<string>('');
   const [ambient, setAmbient] = useState<AmbientSoundKind>('off');
   const [volume, setVolume] = useState<number>(0.35);
+  const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
 
   const durationMs = useMemo(() => {
     if (!useCustom) return selectedMinutes * 60 * 1000;
@@ -75,6 +78,11 @@ export function App() {
       engine.dispose();
       audioRef.current = null;
     };
+  }, []);
+
+  useEffect(() => {
+    const canvas = stageRef.current?.querySelector('canvas') ?? null;
+    setCanvasEl(canvas);
   }, []);
 
   useEffect(() => {
@@ -157,13 +165,38 @@ export function App() {
     durationMs
   ]);
 
-  const send = (cmd: WorkerCommand) => {
+  const send = useCallback((cmd: WorkerCommand) => {
     if (workerRef.current) {
       workerRef.current.postMessage(cmd);
       return;
     }
     setTimer((prev) => stepTimerState(prev, cmd));
-  };
+  }, []);
+
+  const clockText =
+    timer.mode === 'gentle_flow'
+      ? formatClock(timer.elapsedFlowMs)
+      : formatClock(timer.remainingMs);
+
+  const toggleRun = useCallback(() => {
+    if (timer.status === 'running') {
+      send({ type: 'pause', pauseNote: pauseNoteInput });
+      return;
+    }
+    if (timer.status === 'paused') {
+      send({ type: 'resume' });
+      return;
+    }
+    send({ type: 'start', mode: timer.mode, durationMs });
+  }, [timer.status, timer.mode, durationMs, pauseNoteInput, send]);
+
+  const pip = useFloatingPip({
+    canvas: canvasEl,
+    clockText,
+    intention,
+    isRunning: timer.status === 'running',
+    onToggleRun: toggleRun
+  });
 
   const progress = useMemo(() => {
     if (timer.mode === 'gentle_flow') {
@@ -244,14 +277,23 @@ export function App() {
             >
               {use24Hour ? '24h' : '12h'}
             </button>
+            <button
+              type="button"
+              onClick={() => void pip.togglePip()}
+              className="px-2 py-1 border border-[var(--color-sprout-soil)] bg-[var(--color-sprout-cream)]"
+            >
+              {pip.activeKind === 'none' ? 'float' : 'dock'}
+            </button>
           </div>
         </header>
 
-        <WindowsillCanvas
-          status={timer.status}
-          progress={progress}
-          paused={timer.status === 'paused'}
-        />
+        <div ref={stageRef}>
+          <WindowsillCanvas
+            status={timer.status}
+            progress={progress}
+            paused={timer.status === 'paused'}
+          />
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -279,11 +321,7 @@ export function App() {
             </button>
           </div>
 
-          <div className="text-2xl font-bold tabular-nums">
-            {timer.mode === 'gentle_flow'
-              ? formatClock(timer.elapsedFlowMs)
-              : formatClock(timer.remainingMs)}
-          </div>
+          <div className="text-2xl font-bold tabular-nums">{clockText}</div>
         </div>
 
         {timer.mode === 'focus_sprint' && (
@@ -386,11 +424,7 @@ export function App() {
           {timer.status !== 'running' ? (
             <button
               type="button"
-              onClick={() =>
-                timer.status === 'paused'
-                  ? send({ type: 'resume' })
-                  : send({ type: 'start', mode: timer.mode, durationMs })
-              }
+              onClick={toggleRun}
               className="px-4 py-1.5 text-xs font-semibold bg-[#2F6E49] text-[var(--color-sprout-parchment)] border border-[var(--color-sprout-soil)]"
             >
               {timer.status === 'paused' ? 'Resume' : 'Start'}
@@ -475,7 +509,7 @@ export function App() {
               />
             </div>
             <span className="text-[var(--color-sprout-moss)]">
-              {snapshotStatus || `${sessions.length} logged locally`}
+              {pip.statusMessage || snapshotStatus || `${sessions.length} logged locally`}
             </span>
           </div>
 
