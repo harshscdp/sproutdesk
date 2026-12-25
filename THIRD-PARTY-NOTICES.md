@@ -1,24 +1,23 @@
-# Third-Party Notices & Asset License Ledger
+# Third-Party Notices and Asset Ledger
 
-Every external font, sprite pack, audio stem, and library bundled in SproutDesk MUST be logged here with its exact source URL, author, and verified per-file license before merging.
+Every external font, library, or audio/visual asset bundled with SproutDesk must be recorded here with its author, verified license, and upstream source URL before merging. Full upstream license texts for bundled fonts live in `LICENSES/`.
 
-## Prohibited Asset Classes (Never Add)
-- Proprietary franchise assets or fonts (`OMORI-GAME.ttf`, `OMORI-GAME2.ttf`, Pokémon ROM rips)
-- Split-tier non-commercial packs (e.g., *Sprout Lands* Basic non-commercial pack)
-- Copyleft art libraries that conflict with commercial releases (e.g., *Liberated Pixel Cup* GPLv3 / CC BY-SA 3.0)
+## Asset Hygiene Rules
 
----
+* Never include proprietary third-party game assets, characters, or trademarked fonts.
+* Never include non-commercial split-tier asset packs (including free non-commercial preview packs from itch.io).
+* Never include copyleft visual or audio assets whose terms conflict with commercial distribution.
 
-## Approved Planned Dependencies & Assets
+## Planned Bundled Fonts
 
-| Asset / Package | Author | License | Source | Notes |
+| Asset | Author | License | Source | Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| `Monogram` (bitmap pixel font) | Vinícius Menézio (datagoblin) | CC0 1.0 | https://datagoblin.itch.io/monogram | RPG dialogue & tabular focus timer |
-| `m5x7` (pixel HUD font) | Daniel Linssen | CC0 1.0 | https://managore.itch.io/m5x7 | Compact HUD labels (optional) |
-| `@fontsource/silkscreen` | Jason Kottke | SIL OFL 1.1 | https://fontsource.org/fonts/silkscreen | All-caps 1-3 word status pills |
-| `@fontsource/gaegu` | JIKJI SOFT | SIL OFL 1.1 | https://fontsource.org/fonts/gaegu | Handwritten Polaroid notes & greetings |
-| `@fontsource/patrick-hand` | Patrick Wagesreiter | SIL OFL 1.1 | https://fontsource.org/fonts/patrick-hand | Readable handwritten task checklists |
-| `@fontsource-variable/caveat` | Pablo Impallari | SIL OFL 1.1 | https://fontsource.org/fonts/caveat | Polaroid date stamps |
-| `ZzFX` (optional UI SFX synth) | Frank Force | MIT | https://github.com/KilledByAPixel/ZzFX | Micro-clicks & watering ticks |
+| `Press Start 2P` | CodeMan38 | SIL OFL 1.1 | https://fonts.google.com/specimen/Press+Start+2P | Display headings and tabular timer digits (`16/24/32/48px`) |
+| `Monogram` | Vinicius Menezio (`datagoblin`) | CC0 1.0 | https://datagoblin.itch.io/monogram | Compact monospace pixel HUD labels (`5px` grid) |
+| `Pixeloid Sans` | GGBotNet | SIL OFL 1.1 | https://ggbot.itch.io/pixeloid-font | Interface controls and labels (`9/18/36px`) |
+| `Gaegu` | JIKJI SOFT | SIL OFL 1.1 | https://fonts.google.com/specimen/Gaegu | Handwritten herb journal and desk notes |
 
-*(Add every newly imported CC0 sprite or Freesound CC0 field recording row below with its exact individual file URL before merging.)*
+## Authoring Tools (Not Bundled at Runtime)
+
+* **Pixelorama** (Orama Interactive, MIT License) — https://github.com/Orama-Interactive/Pixelorama
+* **LDtk** (Sebastien Benard, MIT License) — https://github.com/deepnight/ldtk
