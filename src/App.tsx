@@ -1,0 +1,294 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { WindowsillCanvas } from './components/WindowsillCanvas.tsx';
+import {
+  createInitialTimerState,
+  GENTLE_FLOW_NUDGE_MS,
+  recommendRestMinutes,
+  stepTimerState,
+  type TimerMode,
+  type TimerState,
+  type WorkerCommand
+} from './workers/timer.worker.ts';
+
+const SPRINT_PRESETS = [
+  { label: '15/5', minutes: 15 },
+  { label: '25/5', minutes: 25 },
+  { label: '45/10', minutes: 45 },
+  { label: '50/10', minutes: 50 },
+  { label: '52/17', minutes: 52 }
+] as const;
+
+const STARTER_INTENTIONS = [
+  'finish one problem set',
+  'read & annotate 10 pages',
+  'tidy notes, no over-planning'
+];
+
+function formatClock(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function App() {
+  const workerRef = useRef<Worker | null>(null);
+  const [timer, setTimer] = useState<TimerState>(() => createInitialTimerState('focus_sprint'));
+  const [selectedMinutes, setSelectedMinutes] = useState<number>(25);
+  const [customMinutes, setCustomMinutes] = useState<string>('35');
+  const [useCustom, setUseCustom] = useState<boolean>(false);
+  const [intention, setIntention] = useState<string>(STARTER_INTENTIONS[0]);
+  const [pauseNoteInput, setPauseNoteInput] = useState<string>('');
+  const [use24Hour, setUse24Hour] = useState<boolean>(false);
+  const [nowLabel, setNowLabel] = useState<string>('');
+
+  const durationMs = useMemo(() => {
+    if (!useCustom) return selectedMinutes * 60 * 1000;
+    const parsed = Number.parseInt(customMinutes, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed * 60 * 1000 : 25 * 60 * 1000;
+  }, [useCustom, selectedMinutes, customMinutes]);
+
+  useEffect(() => {
+    const worker = new Worker(new URL('./workers/timer.worker.ts', import.meta.url), {
+      type: 'module'
+    });
+    workerRef.current = worker;
+
+    const onMessage = (event: MessageEvent<{ type: string; state?: TimerState }>) => {
+      if (event.data?.type === 'state' && event.data.state) {
+        setTimer(event.data.state);
+      }
+    };
+    worker.addEventListener('message', onMessage);
+
+    return () => {
+      worker.removeEventListener('message', onMessage);
+      worker.terminate();
+      workerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const updateClock = () => {
+      setNowLabel(
+        new Date().toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: !use24Hour
+        })
+      );
+    };
+    updateClock();
+    const id = window.setInterval(updateClock, 15000);
+    return () => window.clearInterval(id);
+  }, [use24Hour]);
+
+  const send = (cmd: WorkerCommand) => {
+    if (workerRef.current) {
+      workerRef.current.postMessage(cmd);
+      return;
+    }
+    setTimer((prev) => stepTimerState(prev, cmd));
+  };
+
+  const progress = useMemo(() => {
+    if (timer.mode === 'gentle_flow') {
+      return Math.min(1, timer.elapsedFlowMs / GENTLE_FLOW_NUDGE_MS);
+    }
+    if (durationMs <= 0) return 0;
+    return Math.min(1, Math.max(0, 1 - timer.remainingMs / durationMs));
+  }, [timer, durationMs]);
+
+  const switchMode = (mode: TimerMode) => {
+    send({ type: 'reset', mode });
+  };
+
+  return (
+    <main className="min-h-screen bg-[var(--color-sprout-soil)] text-[var(--color-sprout-parchment)] flex items-center justify-center p-4">
+      <section className="w-full max-w-2xl bg-[var(--color-sprout-parchment)] text-[var(--color-sprout-ink)] border-2 border-[var(--color-sprout-soil)] p-4 space-y-4">
+        <header className="flex items-center justify-between gap-2 border-b border-[var(--color-sprout-cream)] pb-2">
+          <div>
+            <h1 className="text-base font-bold tracking-tight">SproutDesk</h1>
+            <p className="text-xs text-[var(--color-sprout-moss)]">quiet windowsill · local-only</p>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="tabular-nums">{nowLabel}</span>
+            <button
+              type="button"
+              onClick={() => setUse24Hour((v) => !v)}
+              className="px-2 py-1 border border-[var(--color-sprout-soil)] bg-[var(--color-sprout-cream)]"
+            >
+              {use24Hour ? '24h' : '12h'}
+            </button>
+          </div>
+        </header>
+
+        <WindowsillCanvas
+          status={timer.status}
+          progress={progress}
+          paused={timer.status === 'paused'}
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => switchMode('focus_sprint')}
+              className={`px-3 py-1 text-xs border border-[var(--color-sprout-soil)] ${
+                timer.mode === 'focus_sprint'
+                  ? 'bg-[#2F6E49] text-[var(--color-sprout-parchment)]'
+                  : 'bg-[var(--color-sprout-cream)]'
+              }`}
+            >
+              Focus Sprint
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode('gentle_flow')}
+              className={`px-3 py-1 text-xs border border-[var(--color-sprout-soil)] ${
+                timer.mode === 'gentle_flow'
+                  ? 'bg-[#2F6E49] text-[var(--color-sprout-parchment)]'
+                  : 'bg-[var(--color-sprout-cream)]'
+              }`}
+            >
+              Gentle Flow
+            </button>
+          </div>
+
+          <div className="text-2xl font-bold tabular-nums">
+            {timer.mode === 'gentle_flow'
+              ? formatClock(timer.elapsedFlowMs)
+              : formatClock(timer.remainingMs)}
+          </div>
+        </div>
+
+        {timer.mode === 'focus_sprint' && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {SPRINT_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => {
+                  setUseCustom(false);
+                  setSelectedMinutes(preset.minutes);
+                }}
+                className={`px-2 py-1 border border-[var(--color-sprout-soil)] ${
+                  !useCustom && selectedMinutes === preset.minutes
+                    ? 'bg-[var(--color-sprout-sun)]'
+                    : 'bg-[var(--color-sprout-cream)]'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+            <label className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={useCustom}
+                onChange={(e) => setUseCustom(e.target.checked)}
+              />
+              <span>custom</span>
+              <input
+                type="number"
+                min={1}
+                max={240}
+                value={customMinutes}
+                onChange={(e) => setCustomMinutes(e.target.value)}
+                className="w-14 px-1.5 py-0.5 border border-[var(--color-sprout-soil)] bg-white tabular-nums"
+              />
+            </label>
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-1.5 text-xs">
+            {STARTER_INTENTIONS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setIntention(item)}
+                className="px-2 py-0.5 border border-[var(--color-sprout-cream)] bg-[var(--color-sprout-cream)]"
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+          <input
+            type="text"
+            value={intention}
+            onChange={(e) => setIntention(e.target.value)}
+            placeholder="one gentle intention for this block..."
+            className="w-full px-2.5 py-1.5 text-xs border border-[var(--color-sprout-soil)] bg-white"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {timer.status !== 'running' ? (
+            <button
+              type="button"
+              onClick={() =>
+                timer.status === 'paused'
+                  ? send({ type: 'resume' })
+                  : send({ type: 'start', mode: timer.mode, durationMs })
+              }
+              className="px-4 py-1.5 text-xs font-semibold bg-[#2F6E49] text-[var(--color-sprout-parchment)] border border-[var(--color-sprout-soil)]"
+            >
+              {timer.status === 'paused' ? 'Resume' : 'Start'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => send({ type: 'pause', pauseNote: pauseNoteInput })}
+              className="px-4 py-1.5 text-xs font-semibold bg-[#9F4629] text-[var(--color-sprout-parchment)] border border-[var(--color-sprout-soil)]"
+            >
+              Cloche Pause
+            </button>
+          )}
+
+          {timer.mode === 'focus_sprint' && (
+            <button
+              type="button"
+              onClick={() => send({ type: 'add_grace', minutes: 5 })}
+              className="px-3 py-1.5 text-xs bg-[var(--color-sprout-sun)] border border-[var(--color-sprout-soil)]"
+            >
+              +5 min
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => send({ type: 'reset', mode: timer.mode })}
+            className="px-3 py-1.5 text-xs bg-[var(--color-sprout-cream)] border border-[var(--color-sprout-soil)]"
+          >
+            Reset
+          </button>
+        </div>
+
+        {timer.status === 'paused' && (
+          <div className="p-2.5 bg-[var(--color-sprout-cream)] border border-[var(--color-sprout-soil)] text-xs space-y-1">
+            <p className="font-semibold">under the glass cloche — no penalty</p>
+            <input
+              type="text"
+              value={pauseNoteInput}
+              onChange={(e) => setPauseNoteInput(e.target.value)}
+              placeholder="optional one-line note (chai, stretch, call)..."
+              className="w-full px-2 py-1 border border-[var(--color-sprout-soil)] bg-white"
+            />
+            {timer.mode === 'gentle_flow' && (
+              <p className="text-[var(--color-sprout-moss)]">
+                suggested rest: ~{recommendRestMinutes(timer.elapsedFlowMs)} min
+              </p>
+            )}
+          </div>
+        )}
+
+        {timer.mode === 'gentle_flow' && timer.elapsedFlowMs >= GENTLE_FLOW_NUDGE_MS && (
+          <p className="text-xs text-[#9F4629]">
+            90m soft nudge: whenever you step away, ~{recommendRestMinutes(timer.elapsedFlowMs)} min
+            rest fits this block.
+          </p>
+        )}
+      </section>
+    </main>
+  );
+}
