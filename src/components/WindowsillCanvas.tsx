@@ -19,13 +19,19 @@ export function WindowsillCanvas({ status, progress, paused }: WindowsillCanvasP
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const motionQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reduceMotion = motionQuery?.matches ?? false;
+
     let rafId = 0;
     let lastDraw = 0;
     const intervalMs = 1000 / 8;
 
     const renderFrame = (now: number) => {
       if (document.hidden) return;
-      if (now - lastDraw < intervalMs) {
+      if (!reduceMotion && now - lastDraw < intervalMs) {
         rafId = requestAnimationFrame(renderFrame);
         return;
       }
@@ -60,7 +66,7 @@ export function WindowsillCanvas({ status, progress, paused }: WindowsillCanvasP
       ctx.fillRect(88, 82, 52, 6);
 
       // Sweet basil foliage (grows subtly with progress)
-      const sway = paused ? 0 : Math.round(Math.sin(now / 1200) * 1);
+      const sway = paused || reduceMotion ? 0 : Math.round(Math.sin(now / 1200) * 1);
       const leafHeight = 14 + Math.round(progress * 18);
       ctx.fillStyle = '#2F6E49';
       ctx.fillRect(102 + sway, 82 - leafHeight, 24, leafHeight);
@@ -78,7 +84,7 @@ export function WindowsillCanvas({ status, progress, paused }: WindowsillCanvasP
         ctx.fillRect(90, 50, 4, 58);
       }
 
-      if (status === 'running') {
+      if (status === 'running' && !reduceMotion) {
         rafId = requestAnimationFrame(renderFrame);
       }
     };
@@ -86,16 +92,25 @@ export function WindowsillCanvas({ status, progress, paused }: WindowsillCanvasP
     rafId = requestAnimationFrame(renderFrame);
 
     const onVisibility = () => {
-      if (!document.hidden && status === 'running') {
+      if (!document.hidden && status === 'running' && !reduceMotion) {
         lastDraw = 0;
         rafId = requestAnimationFrame(renderFrame);
       }
     };
 
+    const onMotionChange = (event: MediaQueryListEvent) => {
+      reduceMotion = event.matches;
+      cancelAnimationFrame(rafId);
+      lastDraw = 0;
+      rafId = requestAnimationFrame(renderFrame);
+    };
+
     document.addEventListener('visibilitychange', onVisibility);
+    motionQuery?.addEventListener?.('change', onMotionChange);
     return () => {
       cancelAnimationFrame(rafId);
       document.removeEventListener('visibilitychange', onVisibility);
+      motionQuery?.removeEventListener?.('change', onMotionChange);
     };
   }, [status, progress, paused]);
 
