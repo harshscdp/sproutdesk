@@ -14,11 +14,24 @@
   --color-sprout-sun: #E9B96E;
   --color-sprout-clay: #B86B4B;
   --color-sprout-ink: #1F1814;
+  --color-sprout-input: #FFFFFF;
+  --color-sprout-border: #2A1D17;
 }
 
 :root {
   color-scheme: light;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-sprout-soil: #140E0B;
+  --color-sprout-parchment: #241A15;
+  --color-sprout-cream: #342620;
+  --color-sprout-muted: #B6C7AD;
+  --color-sprout-ink: #F3EAD8;
+  --color-sprout-input: #1A120E;
+  --color-sprout-border: #5C463A;
 }
 
 html,
