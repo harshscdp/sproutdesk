@@ -9,6 +9,7 @@
   --color-sprout-parchment: #F3EAD8;
   --color-sprout-cream: #E6D7BC;
   --color-sprout-moss: #4E7A56;
+  --color-sprout-muted: #3A5E42;
   --color-sprout-leaf: #7EA368;
   --color-sprout-sun: #E9B96E;
   --color-sprout-clay: #B86B4B;
@@ -27,6 +28,30 @@ body,
   min-height: 100%;
   background: var(--color-sprout-soil);
   color: var(--color-sprout-ink);
+}
+
+button {
+  cursor: pointer;
+  transition: transform 75ms ease, filter 120ms ease;
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--color-sprout-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+  button:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .sprout-pixel-canvas {
