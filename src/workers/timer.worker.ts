@@ -17,6 +17,7 @@ export type WorkerCommand =
   | { type: 'resume'; nowMs?: number }
   | { type: 'add_grace'; minutes?: number; nowMs?: number }
   | { type: 'reset'; mode?: TimerMode; nowMs?: number }
+  | { type: 'restore'; state: TimerState; nowMs?: number }
   | { type: 'tick'; nowMs?: number };
 
 export const GRACE_STEP_MS = 5 * 60 * 1000;
@@ -150,6 +151,25 @@ export function stepTimerState(state: TimerState, cmd: WorkerCommand): TimerStat
         ...state,
         remainingMs
       };
+    }
+
+    case 'restore': {
+      const saved = cmd.state;
+      if (saved.status === 'running') {
+        if (saved.mode === 'gentle_flow') {
+          return {
+            ...saved,
+            targetEndTimestamp: now
+          };
+        }
+        const remainingMs = Math.max(1000, saved.remainingMs);
+        return {
+          ...saved,
+          remainingMs,
+          targetEndTimestamp: now + remainingMs
+        };
+      }
+      return { ...saved };
     }
 
     case 'reset':
