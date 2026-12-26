@@ -19,6 +19,7 @@ export interface SproutSnapshot {
     useCustom: boolean;
     customMinutes: string;
     intention: string;
+    darkMode?: boolean;
   };
   sessions: SessionRecord[];
 }
@@ -33,7 +34,8 @@ export const DEFAULT_PREFS: SproutSnapshot['preferences'] = {
   selectedMinutes: 25,
   useCustom: false,
   customMinutes: '35',
-  intention: 'finish one problem set'
+  intention: 'finish one problem set',
+  darkMode: false
 };
 
 function openDb(): Promise<IDBDatabase | null> {
@@ -76,7 +78,8 @@ export function loadPreferences(): SproutSnapshot['preferences'] {
       intention:
         typeof parsed.intention === 'string'
           ? parsed.intention
-          : DEFAULT_PREFS.intention
+          : DEFAULT_PREFS.intention,
+      darkMode: Boolean(parsed.darkMode)
     };
   } catch {
     return DEFAULT_PREFS;
@@ -171,7 +174,8 @@ export function parseSnapshot(rawJson: string): SproutSnapshot {
         typeof prefs.customMinutes === 'string' && prefs.customMinutes.trim()
           ? prefs.customMinutes
           : DEFAULT_PREFS.customMinutes,
-      intention: typeof prefs.intention === 'string' ? prefs.intention : DEFAULT_PREFS.intention
+      intention: typeof prefs.intention === 'string' ? prefs.intention : DEFAULT_PREFS.intention,
+      darkMode: Boolean(prefs.darkMode)
     },
     sessions
   };
