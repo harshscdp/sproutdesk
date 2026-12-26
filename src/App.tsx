@@ -1119,6 +1119,18 @@ export function App() {
               </div>
             </div>
           </details>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 mt-2.5 border-t border-[var(--color-sprout-border-soft)] text-xs text-[var(--color-sprout-muted)]">
+            <span>Free &amp; local-first · no paywalls</span>
+            <a
+              href="https://ko-fi.com/veilscdp"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => audioRef.current?.playUiClick('soft')}
+              className="underline underline-offset-2 hover:text-[var(--color-sprout-ink)]"
+            >
+              Support on Ko-fi
+            </a>
+          </div>
         </footer>
       </section>
 
