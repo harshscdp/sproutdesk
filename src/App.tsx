@@ -37,12 +37,26 @@ const STARTER_INTENTIONS = [
 ];
 
 const MAX_IMPORT_BYTES = 1024 * 1024;
+const TOAST_DURATION_MS = 5000;
+
+interface ToastState {
+  message: string;
+  undoState?: TimerState;
+}
 
 function formatClock(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatNowLabel(use24Hour: boolean): string {
+  return new Date().toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: !use24Hour
+  });
 }
 
 export function App() {
@@ -52,6 +66,7 @@ export function App() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const recordedCompletionRef = useRef<boolean>(false);
+  const toastTimeoutRef = useRef<number | null>(null);
 
   const [timer, setTimer] = useState<TimerState>(() => createInitialTimerState('focus_sprint'));
   const [selectedMinutes, setSelectedMinutes] = useState<number>(initialPrefs.selectedMinutes);
@@ -60,18 +75,56 @@ export function App() {
   const [intention, setIntention] = useState<string>(initialPrefs.intention);
   const [pauseNoteInput, setPauseNoteInput] = useState<string>('');
   const [use24Hour, setUse24Hour] = useState<boolean>(initialPrefs.use24Hour);
-  const [nowLabel, setNowLabel] = useState<string>('');
+  const [darkMode, setDarkMode] = useState<boolean>(() => Boolean(initialPrefs.darkMode));
+  const [nowLabel, setNowLabel] = useState<string>(() => formatNowLabel(initialPrefs.use24Hour));
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [snapshotStatus, setSnapshotStatus] = useState<string>('');
+  const [toast, setToast] = useState<ToastState | null>(null);
   const [ambient, setAmbient] = useState<AmbientSoundKind>('off');
   const [volume, setVolume] = useState<number>(0.35);
   const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
 
+  const customValidationError = useMemo(() => {
+    if (!useCustom) return '';
+    const trimmed = customMinutes.trim();
+    if (!trimmed) return 'Enter 1–240 min (using 25m fallback)';
+    const parsed = Number(trimmed);
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 240) {
+      return 'Use a whole number from 1 to 240 min (using 25m fallback)';
+    }
+    return '';
+  }, [useCustom, customMinutes]);
+
   const durationMs = useMemo(() => {
     if (!useCustom) return selectedMinutes * 60 * 1000;
     const parsed = Number.parseInt(customMinutes, 10);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed * 60 * 1000 : 25 * 60 * 1000;
+    return Number.isInteger(parsed) && parsed >= 1 && parsed <= 240
+      ? parsed * 60 * 1000
+      : 25 * 60 * 1000;
   }, [useCustom, selectedMinutes, customMinutes]);
+
+  const showToast = useCallback((message: string, undoState?: TimerState) => {
+    if (toastTimeoutRef.current !== null) {
+      window.clearTimeout(toastTimeoutRef.current);
+    }
+    setToast({ message, undoState });
+    toastTimeoutRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimeoutRef.current = null;
+    }, TOAST_DURATION_MS);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current !== null) {
+        window.clearTimeout(toastTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
+  }, [darkMode]);
 
   useEffect(() => {
     const engine = new SproutAudioEngine();
@@ -93,9 +146,10 @@ export function App() {
       selectedMinutes,
       useCustom,
       customMinutes,
-      intention
+      intention,
+      darkMode
     });
-  }, [use24Hour, selectedMinutes, useCustom, customMinutes, intention]);
+  }, [use24Hour, selectedMinutes, useCustom, customMinutes, intention, darkMode]);
 
   useEffect(() => {
     void listSessions(12)
@@ -124,17 +178,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const updateClock = () => {
-      setNowLabel(
-        new Date().toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: !use24Hour
-        })
-      );
-    };
-    updateClock();
-    const id = window.setInterval(updateClock, 15000);
+    setNowLabel(formatNowLabel(use24Hour));
+    const id = window.setInterval(() => {
+      setNowLabel(formatNowLabel(use24Hour));
+    }, 15000);
     return () => window.clearInterval(id);
   }, [use24Hour]);
 
@@ -179,6 +226,30 @@ export function App() {
     setTimer((prev) => stepTimerState(prev, cmd));
   }, []);
 
+  const handleReset = useCallback(() => {
+    if (timer.status === 'running' || timer.status === 'paused') {
+      const now = Date.now();
+      const snapshotState: TimerState =
+        timer.status === 'running'
+          ? stepTimerState(timer, { type: 'tick', nowMs: now })
+          : { ...timer };
+      send({ type: 'reset', mode: timer.mode });
+      showToast('timer reset', snapshotState);
+      return;
+    }
+    send({ type: 'reset', mode: timer.mode });
+  }, [timer, send, showToast]);
+
+  const handleUndoReset = useCallback(() => {
+    if (!toast?.undoState) return;
+    send({ type: 'restore', state: toast.undoState });
+    if (toastTimeoutRef.current !== null) {
+      window.clearTimeout(toastTimeoutRef.current);
+      toastTimeoutRef.current = null;
+    }
+    setToast(null);
+  }, [toast, send]);
+
   const clockText =
     timer.mode === 'gentle_flow'
       ? formatClock(timer.elapsedFlowMs)
@@ -216,12 +287,12 @@ export function App() {
         toggleRun();
       } else if (event.key === 'r' || event.key === 'R') {
         event.preventDefault();
-        send({ type: 'reset', mode: timer.mode });
+        handleReset();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [toggleRun, send, timer.mode]);
+  }, [toggleRun, handleReset]);
 
   const pip = useFloatingPip({
     canvas: canvasEl,
@@ -265,7 +336,7 @@ export function App() {
     try {
       const allSessions = await listSessions(500);
       const snapshot = buildSnapshot(
-        { use24Hour, selectedMinutes, useCustom, customMinutes, intention },
+        { use24Hour, selectedMinutes, useCustom, customMinutes, intention, darkMode },
         allSessions
       );
       const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
@@ -277,9 +348,13 @@ export function App() {
       anchor.download = `sproutdesk-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
       anchor.click();
       URL.revokeObjectURL(url);
-      setSnapshotStatus(`exported ${allSessions.length} sessions`);
+      const msg = `exported ${allSessions.length} sessions`;
+      setSnapshotStatus(msg);
+      showToast(msg);
     } catch {
-      setSnapshotStatus('could not export snapshot');
+      const msg = 'could not export snapshot';
+      setSnapshotStatus(msg);
+      showToast(msg);
     }
   };
 
@@ -290,11 +365,15 @@ export function App() {
       const isJsonFile =
         file.type === 'application/json' || file.name.toLowerCase().endsWith('.json');
       if (!isJsonFile) {
-        setSnapshotStatus('please choose a .json snapshot');
+        const msg = 'please choose a .json snapshot';
+        setSnapshotStatus(msg);
+        showToast(msg);
         return;
       }
       if (file.size > MAX_IMPORT_BYTES) {
-        setSnapshotStatus('snapshot too large (max 1 MB)');
+        const msg = 'snapshot too large (max 1 MB)';
+        setSnapshotStatus(msg);
+        showToast(msg);
         return;
       }
       const text = await file.text();
@@ -305,19 +384,29 @@ export function App() {
       setUseCustom(snapshot.preferences.useCustom);
       setCustomMinutes(snapshot.preferences.customMinutes);
       setIntention(snapshot.preferences.intention);
+      if (typeof snapshot.preferences.darkMode === 'boolean') {
+        setDarkMode(snapshot.preferences.darkMode);
+      }
       const rows = await listSessions(12);
       setSessions(rows);
-      setSnapshotStatus(`imported ${count} sessions`);
+      const msg = `imported ${count} sessions`;
+      setSnapshotStatus(msg);
+      showToast(msg);
     } catch {
-      setSnapshotStatus('invalid snapshot file');
+      const msg = 'invalid snapshot file';
+      setSnapshotStatus(msg);
+      showToast(msg);
     } finally {
       event.target.value = '';
     }
   };
 
   return (
-    <main className="min-h-screen bg-[var(--color-sprout-soil)] text-[var(--color-sprout-parchment)] flex items-center justify-center p-4">
-      <section className="w-full max-w-2xl bg-[var(--color-sprout-parchment)] text-[var(--color-sprout-ink)] border-2 border-[var(--color-sprout-soil)] p-4 space-y-4">
+    <main
+      data-theme={darkMode ? 'dark' : 'light'}
+      className="min-h-screen bg-[var(--color-sprout-soil)] text-[var(--color-sprout-parchment)] flex items-center justify-center p-4"
+    >
+      <section className="w-full max-w-2xl bg-[var(--color-sprout-parchment)] text-[var(--color-sprout-ink)] border-2 border-[var(--color-sprout-border)] p-4 space-y-4">
         <header className="flex items-center justify-between gap-2 border-b border-[var(--color-sprout-cream)] pb-2">
           <div className="min-w-0">
             <h1 className="text-base font-bold tracking-tight">SproutDesk</h1>
@@ -325,19 +414,27 @@ export function App() {
               quiet windowsill · local-only
             </p>
           </div>
-          <div className="flex items-center gap-2 text-xs shrink-0">
+          <div className="flex items-center gap-1.5 text-xs shrink-0">
             <span className="tabular-nums whitespace-nowrap">{nowLabel}</span>
             <button
               type="button"
+              onClick={() => setDarkMode((v) => !v)}
+              aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="px-2 py-1 border border-[var(--color-sprout-border)] bg-[var(--color-sprout-cream)]"
+            >
+              {darkMode ? 'light' : 'dark'}
+            </button>
+            <button
+              type="button"
               onClick={() => setUse24Hour((v) => !v)}
-              className="px-2 py-1 border border-[var(--color-sprout-soil)] bg-[var(--color-sprout-cream)]"
+              className="px-2 py-1 border border-[var(--color-sprout-border)] bg-[var(--color-sprout-cream)]"
             >
               {use24Hour ? '24h' : '12h'}
             </button>
             <button
               type="button"
               onClick={() => void pip.togglePip()}
-              className="px-2 py-1 border border-[var(--color-sprout-soil)] bg-[var(--color-sprout-cream)]"
+              className="px-2 py-1 border border-[var(--color-sprout-border)] bg-[var(--color-sprout-cream)]"
             >
               {pip.activeKind === 'none' ? 'float' : 'dock'}
             </button>
@@ -357,9 +454,9 @@ export function App() {
             <button
               type="button"
               onClick={() => switchMode('focus_sprint')}
-              className={`px-3 py-1 text-xs border border-[var(--color-sprout-soil)] ${
+              className={`px-3 py-1 text-xs border border-[var(--color-sprout-border)] ${
                 timer.mode === 'focus_sprint'
-                  ? 'bg-[#2F6E49] text-[var(--color-sprout-parchment)]'
+                  ? 'bg-[#2F6E49] text-[#F3EAD8]'
                   : 'bg-[var(--color-sprout-cream)]'
               }`}
             >
@@ -368,9 +465,9 @@ export function App() {
             <button
               type="button"
               onClick={() => switchMode('gentle_flow')}
-              className={`px-3 py-1 text-xs border border-[var(--color-sprout-soil)] ${
+              className={`px-3 py-1 text-xs border border-[var(--color-sprout-border)] ${
                 timer.mode === 'gentle_flow'
-                  ? 'bg-[#2F6E49] text-[var(--color-sprout-parchment)]'
+                  ? 'bg-[#2F6E49] text-[#F3EAD8]'
                   : 'bg-[var(--color-sprout-cream)]'
               }`}
             >
@@ -384,49 +481,61 @@ export function App() {
         </div>
 
         {timer.mode === 'focus_sprint' && (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            {SPRINT_PRESETS.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                onClick={() => selectPresetMinutes(preset.minutes)}
-                className={`px-2 py-1 border border-[var(--color-sprout-soil)] ${
-                  !useCustom && selectedMinutes === preset.minutes
-                    ? 'bg-[var(--color-sprout-sun)]'
-                    : 'bg-[var(--color-sprout-cream)]'
-                }`}
-              >
-                {preset.label}
-              </button>
-            ))}
-            <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={useCustom}
-                onChange={(e) => {
-                  setUseCustom(e.target.checked);
-                  if (timer.status === 'completed') {
-                    send({ type: 'reset', mode: 'focus_sprint' });
-                  }
-                }}
-                className="accent-[#2F6E49]"
-              />
-              <span>custom</span>
-              <input
-                type="number"
-                min={1}
-                max={240}
-                value={customMinutes}
-                onChange={(e) => {
-                  setCustomMinutes(e.target.value);
-                  if (timer.status === 'completed') {
-                    send({ type: 'reset', mode: 'focus_sprint' });
-                  }
-                }}
-                aria-label="Custom focus minutes"
-                className="w-14 px-1.5 py-0.5 border border-[var(--color-sprout-soil)] bg-white tabular-nums"
-              />
-            </label>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {SPRINT_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => selectPresetMinutes(preset.minutes)}
+                  className={`px-2 py-1 border border-[var(--color-sprout-border)] ${
+                    !useCustom && selectedMinutes === preset.minutes
+                      ? 'bg-[var(--color-sprout-sun)] text-[#1F1814]'
+                      : 'bg-[var(--color-sprout-cream)]'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+              <label className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={useCustom}
+                  onChange={(e) => {
+                    setUseCustom(e.target.checked);
+                    if (timer.status === 'completed') {
+                      send({ type: 'reset', mode: 'focus_sprint' });
+                    }
+                  }}
+                  className="accent-[#2F6E49]"
+                />
+                <span>custom</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={240}
+                  value={customMinutes}
+                  onChange={(e) => {
+                    setCustomMinutes(e.target.value);
+                    if (timer.status === 'completed') {
+                      send({ type: 'reset', mode: 'focus_sprint' });
+                    }
+                  }}
+                  aria-label="Custom focus minutes"
+                  aria-invalid={Boolean(customValidationError)}
+                  className={`w-14 px-1.5 py-0.5 border bg-[var(--color-sprout-input)] tabular-nums ${
+                    customValidationError
+                      ? 'border-[#9F4629]'
+                      : 'border-[var(--color-sprout-border)]'
+                  }`}
+                />
+              </label>
+            </div>
+            {customValidationError && (
+              <p className="text-[11px] text-[#9F4629]" role="alert">
+                {customValidationError}
+              </p>
+            )}
           </div>
         )}
 
@@ -436,9 +545,9 @@ export function App() {
               key={kind}
               type="button"
               onClick={() => selectAmbient(kind)}
-              className={`px-2.5 py-1 border border-[var(--color-sprout-soil)] ${
+              className={`px-2.5 py-1 border border-[var(--color-sprout-border)] ${
                 ambient === kind
-                  ? 'bg-[var(--color-sprout-sun)]'
+                  ? 'bg-[var(--color-sprout-sun)] text-[#1F1814]'
                   : 'bg-[var(--color-sprout-cream)]'
               }`}
             >
@@ -461,7 +570,7 @@ export function App() {
           <button
             type="button"
             onClick={() => audioRef.current?.playBellChime()}
-            className="px-2 py-1 border border-[var(--color-sprout-soil)] bg-[var(--color-sprout-cream)]"
+            className="px-2 py-1 border border-[var(--color-sprout-border)] bg-[var(--color-sprout-cream)]"
           >
             chime
           </button>
@@ -486,7 +595,7 @@ export function App() {
             onChange={(e) => setIntention(e.target.value)}
             placeholder="one gentle intention for this block..."
             aria-label="Session intention"
-            className="w-full px-2.5 py-1.5 text-xs border border-[var(--color-sprout-soil)] bg-white"
+            className="w-full px-2.5 py-1.5 text-xs border border-[var(--color-sprout-border)] bg-[var(--color-sprout-input)]"
           />
         </div>
 
@@ -497,7 +606,7 @@ export function App() {
                 type="button"
                 onClick={toggleRun}
                 aria-keyshortcuts="Space"
-                className="px-4 py-1.5 text-xs font-semibold bg-[#2F6E49] text-[var(--color-sprout-parchment)] border border-[var(--color-sprout-soil)]"
+                className="px-4 py-1.5 text-xs font-semibold bg-[#2F6E49] text-[#F3EAD8] border border-[var(--color-sprout-border)]"
               >
                 {timer.status === 'paused' ? 'Resume' : 'Start'}
               </button>
@@ -506,7 +615,7 @@ export function App() {
                 type="button"
                 onClick={() => send({ type: 'pause', pauseNote: pauseNoteInput })}
                 aria-keyshortcuts="Space"
-                className="px-4 py-1.5 text-xs font-semibold bg-[#9F4629] text-[var(--color-sprout-parchment)] border border-[var(--color-sprout-soil)]"
+                className="px-4 py-1.5 text-xs font-semibold bg-[#9F4629] text-[#F3EAD8] border border-[var(--color-sprout-border)]"
               >
                 Cloche Pause
               </button>
@@ -515,8 +624,11 @@ export function App() {
             {timer.mode === 'focus_sprint' && (
               <button
                 type="button"
-                onClick={() => send({ type: 'add_grace', minutes: 5 })}
-                className="px-3 py-1.5 text-xs bg-[var(--color-sprout-sun)] border border-[var(--color-sprout-soil)]"
+                onClick={() => {
+                  send({ type: 'add_grace', minutes: 5 });
+                  showToast('+5 min added');
+                }}
+                className="px-3 py-1.5 text-xs bg-[var(--color-sprout-sun)] text-[#1F1814] border border-[var(--color-sprout-border)]"
               >
                 +5 min
               </button>
@@ -524,9 +636,9 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => send({ type: 'reset', mode: timer.mode })}
+              onClick={handleReset}
               aria-keyshortcuts="r"
-              className="px-3 py-1.5 text-xs bg-[var(--color-sprout-cream)] border border-[var(--color-sprout-soil)]"
+              className="px-3 py-1.5 text-xs bg-[var(--color-sprout-cream)] border border-[var(--color-sprout-border)]"
             >
               Reset
             </button>
@@ -538,7 +650,7 @@ export function App() {
         </div>
 
         {timer.status === 'paused' && (
-          <div className="p-2.5 bg-[var(--color-sprout-cream)] border border-[var(--color-sprout-soil)] text-xs space-y-1">
+          <div className="p-2.5 bg-[var(--color-sprout-cream)] border border-[var(--color-sprout-border)] text-xs space-y-1">
             <p className="font-semibold">under the glass cloche — no penalty</p>
             <input
               type="text"
@@ -546,7 +658,7 @@ export function App() {
               onChange={(e) => setPauseNoteInput(e.target.value)}
               placeholder="optional one-line note (chai, stretch, call)..."
               aria-label="Pause note"
-              className="w-full px-2 py-1 border border-[var(--color-sprout-soil)] bg-white"
+              className="w-full px-2 py-1 border border-[var(--color-sprout-border)] bg-[var(--color-sprout-input)]"
             />
             {timer.mode === 'gentle_flow' && (
               <p className="text-[var(--color-sprout-muted)]">
@@ -569,14 +681,14 @@ export function App() {
               <button
                 type="button"
                 onClick={() => void handleExportSnapshot()}
-                className="px-2.5 py-1 border border-[var(--color-sprout-soil)] bg-[var(--color-sprout-cream)]"
+                className="px-2.5 py-1 border border-[var(--color-sprout-border)] bg-[var(--color-sprout-cream)]"
               >
                 export json
               </button>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="px-2.5 py-1 border border-[var(--color-sprout-soil)] bg-[var(--color-sprout-cream)]"
+                className="px-2.5 py-1 border border-[var(--color-sprout-border)] bg-[var(--color-sprout-cream)]"
               >
                 import json
               </button>
@@ -593,7 +705,7 @@ export function App() {
             </span>
           </div>
 
-          {sessions.length > 0 && (
+          {sessions.length > 0 ? (
             <ul className="space-y-1 text-[var(--color-sprout-muted)]">
               {sessions.slice(0, 4).map((row) => (
                 <li key={row.id} className="flex items-center justify-between gap-2 truncate">
@@ -606,9 +718,32 @@ export function App() {
                 </li>
               ))}
             </ul>
+          ) : (
+            <p className="text-[var(--color-sprout-muted)]">
+              No blocks logged yet — start a focus sprint to grow your windowsill.
+            </p>
           )}
         </footer>
       </section>
+
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-3.5 py-2 text-xs bg-[var(--color-sprout-parchment)] text-[var(--color-sprout-ink)] border-2 border-[var(--color-sprout-border)] shadow-lg"
+        >
+          <span>{toast.message}</span>
+          {toast.undoState && (
+            <button
+              type="button"
+              onClick={handleUndoReset}
+              className="px-2 py-0.5 font-semibold bg-[var(--color-sprout-sun)] text-[#1F1814] border border-[var(--color-sprout-border)]"
+            >
+              Undo
+            </button>
+          )}
+        </div>
+      )}
     </main>
   );
 }
