@@ -1125,10 +1125,14 @@ export function App() {
               href="https://ko-fi.com/veilscdp"
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => audioRef.current?.playUiClick('soft')}
-              className="underline underline-offset-2 hover:text-[var(--color-sprout-ink)]"
+              onClick={() => {
+                audioRef.current?.playSoftMeow();
+                audioRef.current?.playUiClick('soft');
+              }}
+              className="sprout-tab-quiet inline-flex items-center gap-1.5 px-3 py-1 bg-[var(--color-sprout-sun)] text-[var(--color-sprout-sun-ink)] border-[var(--color-sprout-border)] font-medium no-underline hover:brightness-95"
             >
-              Support on Ko-fi
+              <span aria-hidden="true">🐾</span>
+              <span>Tip jar · Ko-fi</span>
             </a>
           </div>
         </footer>
